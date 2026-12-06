@@ -156,7 +156,7 @@ h2{font-family:var(--display);font-style:italic;font-weight:700;color:var(--gold
     <style>
       .add{display:grid;gap:8px;margin-bottom:10px}
       .add .r{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-      .add input[type=text],.add select{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}
+      .add input[type=text],.add input[type=number],.add select{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}
       .add .chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
       .add .b{display:grid;grid-template-columns:1fr 1fr;gap:8px}
       .sub{font-style:italic;color:var(--blue);margin:14px 0 4px;font-size:14px}
@@ -190,7 +190,7 @@ h2{font-family:var(--display);font-style:italic;font-weight:700;color:var(--gold
       <input type="text" id="novoTxt" maxlength="100" placeholder="Escreva um exercício ou hábito" aria-label="Nova tarefa">
       <div class="r">
         <select id="selAttr" aria-label="Atributo"></select>
-        <select id="selXp" aria-label="XP"><option value="5">5 XP</option><option value="10" selected>10 XP</option><option value="15">15 XP</option><option value="20">20 XP</option></select>
+        <input type="number" id="selXp" min="1" max="1000" step="1" value="10" inputmode="numeric" aria-label="XP da tarefa" placeholder="XP">
       </div>
       <label class="chk"><input type="checkbox" id="chkRec"> Repetir todos os dias</label>
       <div class="b"><button class="btn primary" type="submit">Adicionar</button><button class="btn" type="button" id="btnSorteio">Sortear exercício</button></div>
@@ -285,23 +285,25 @@ function virada(){
 var REINOS=['Mestre de Terceira Categoria','Mestre de Segunda Categoria','Mestre de Primeira Categoria','Mestre do Pico','Três Flores Reunidas no Pico'];
 var FASES=['Início','Meio','Último'];
 var FINAL='Cinco Energias Convergindo na Origem';
-var XP_EST=100,MAXE=15; /* 100 XP por estágio; 15 estágios + reino final = 16 */
-function estagio(xp){return Math.min(MAXE,Math.floor(xp/XP_EST));}
+var BASE=100,INC=50,MAXE=15; /* sair do estágio e custa BASE+INC*e XP; 15 estágios + reino final = 16 */
+function custo(e){return BASE+INC*e;}
+function limiar(e){return BASE*e+INC*e*(e-1)/2;} /* XP acumulado para entrar no estágio e */
+function estagio(xp){var e=0;while(e<MAXE&&xp>=limiar(e+1))e++;return e;}
 function nomeEst(e){return e>=MAXE?{reino:FINAL,fase:''}:{reino:REINOS[Math.floor(e/3)],fase:FASES[e%3]};}
 function rotulo(e){var n=nomeEst(e);return n.fase?n.reino+' · '+n.fase:n.reino;}
 function renderXp(){
-  var e=estagio(S.xp),n=nomeEst(e),resto=e>=MAXE?XP_EST:S.xp%XP_EST;
+  var e=estagio(S.xp),n=nomeEst(e),pct=e>=MAXE?100:Math.round((S.xp-limiar(e))/custo(e)*100);
   $('#lvl').textContent=n.reino;
   $('#fase').textContent=(n.fase?'Estágio: '+n.fase:'Reino final')+' · '+(e+1)+' de '+(MAXE+1);
   $('#xp').textContent=S.xp;
-  $('#xpfill').style.width=resto+'%';
-  $('#xpbar').setAttribute('aria-valuenow',resto);
-  $('#xpnext').textContent=e>=MAXE?'Você alcançou o reino final. O XP continua contando.':'Para '+rotulo(e+1)+' faltam '+(XP_EST-S.xp%XP_EST)+' XP';
+  $('#xpfill').style.width=pct+'%';
+  $('#xpbar').setAttribute('aria-valuenow',pct);
+  $('#xpnext').textContent=e>=MAXE?'Você alcançou o reino final. O XP continua contando.':'Para '+rotulo(e+1)+' faltam '+(limiar(e+1)-S.xp)+' XP ('+(S.xp-limiar(e))+'/'+custo(e)+')';
   $('#xpHoje').textContent=S.xpHoje;
   $('#alvo').textContent=S.alvo;
   var ol=$('#ladder');ol.textContent='';
   for(var i=0;i<=MAXE;i++){
-    ol.appendChild(el('li',{class:i===e?'cur':i<e?'past':'',text:rotulo(i)+' · '+(i*XP_EST)+' XP'}));
+    ol.appendChild(el('li',{class:i===e?'cur':i<e?'past':'',text:rotulo(i)+' · '+limiar(i)+' XP'}));
   }
 }
 function toast(m){var t=$('#toast');t.textContent=m;clearTimeout(toast.h);toast.h=setTimeout(function(){t.textContent='';},3500);}
@@ -343,13 +345,14 @@ function addTarefa(o){
   S.seed=false;
   S.tasks.push({id:uid(),txt:o.txt,attr:o.attr,xp:o.xp,done:false,rec:!!o.rec,pend:false,sort:!!o.sort});
 }
+function xpForm(){var v=Math.round(+$('#selXp').value);if(!(v>=1))v=10;return Math.min(1000,v);}
 function msgForm(m){$('#formMsg').textContent=m;}
 function sortear(){
   var sel=$('#selAttr').value,a=sel==='any'?rand(ATTRS).id:sel,pool=S.pool[a]||[];
   if(!pool.length){msgForm('O banco de '+attrDe(a).nome+' está vazio. Adicione exercícios abaixo.');return;}
   var usados={};S.tasks.forEach(function(t){usados[t.txt]=1;});
   var op=pool.filter(function(x){return !usados[x];});if(!op.length)op=pool;
-  addTarefa({txt:rand(op),attr:a,xp:+$('#selXp').value,rec:$('#chkRec').checked,sort:true});
+  addTarefa({txt:rand(op),attr:a,xp:xpForm(),rec:$('#chkRec').checked,sort:true});
   msgForm('Sorteado em '+attrDe(a).nome+'.');
   tudo();
 }
@@ -358,7 +361,7 @@ $('#addForm').addEventListener('submit',function(e){
   var txt=$('#novoTxt').value.trim(),a=$('#selAttr').value;
   if(!txt){msgForm('Escreva o exercício ou use “Sortear exercício”.');return;}
   if(a==='any'){msgForm('Escolha um atributo para a sua tarefa.');return;}
-  addTarefa({txt:txt,attr:a,xp:+$('#selXp').value,rec:$('#chkRec').checked});
+  addTarefa({txt:txt,attr:a,xp:xpForm(),rec:$('#chkRec').checked});
   $('#novoTxt').value='';msgForm('');tudo();
 });
 $('#btnSorteio').addEventListener('click',sortear);
