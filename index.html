@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel do Dantian</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,600;1,700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: 3 colunas no desktop (perfil | radar + dantian | XP + tarefas), pilha única no celular */
+:root{
+  --bg:#0c131a; --panel:#16212b; --panel2:#1d2b38; --line:#2a3b4a;
+  --text:#dce7ef; --mute:#8aa0b1; --gold:#e8b44a; --teal:#3ddc97; --cyan:#27d3e6; --blue:#4a9dff;
+  --fis:#ff5a5f; --men:#4aa3ff; --von:#ffb938; --esp:#b673ff; --fun:#3ddc97;
+  --display:"Cormorant Garamond",Georgia,serif; --body:"DM Sans",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--body);font-size:15px;line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.app{display:flex;flex-direction:column;gap:14px;padding:14px;max-width:1280px;margin:0 auto}
+.col{display:contents}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+h2{font-family:var(--display);font-style:italic;font-weight:700;color:var(--gold);font-size:21px;margin:0 0 8px;letter-spacing:.2px}
+.mute{color:var(--mute);font-size:13px}
+.o1{order:1}.o2{order:2}.o3{order:3}.o4{order:4}.o5{order:5}.o6{order:6}.o7{order:7}.o8{order:8}
+@media (min-width:960px){
+  .app{display:grid;grid-template-columns:270px minmax(0,1fr) 350px;align-items:start}
+  .col{display:flex;flex-direction:column;gap:14px;min-width:0}
+}
+</style>
+</head>
+<body>
+<main class="app">
+
+<div class="col">
+  <section class="card o6" aria-label="Perfil">
+    <style>
+      .avatar{position:relative;aspect-ratio:3/4;border-radius:8px;overflow:hidden;background:radial-gradient(circle at 50% 30%,#2b3d4e,#0f1822 70%);border:1px solid var(--line)}
+      .avatar img{width:100%;height:100%;object-fit:cover;display:block}
+      .avatar-cap{margin:8px 0 0;text-align:center;color:var(--mute);font-size:13px}
+      .btn{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:14px}
+      .btn:hover{border-color:var(--cyan)}
+      .btn.primary{background:#1c4d3c;border-color:#2e8a68}
+      .avatar-actions{display:flex;gap:8px;margin-top:10px}
+      .avatar-actions .btn{flex:1}
+    </style>
+    <div class="avatar" id="avatarBox"><img id="avatarImg" alt="Imagem de perfil" hidden></div>
+    <p class="avatar-cap" id="avatarPh">Toque em “Trocar imagem” para colocar o seu personagem</p>
+    <div class="avatar-actions">
+      <button class="btn" id="btnAvatar" type="button">Trocar imagem</button>
+      <button class="btn" id="btnAvatarX" type="button">Remover</button>
+    </div>
+    <input type="file" id="fileAvatar" accept="image/*" hidden>
+  </section>
+
+  <section class="card o7" aria-label="Energia diária">
+    <style>
+      .meter{margin-bottom:12px}
+      .meter:last-child{margin-bottom:0}
+      .meter-h{display:flex;justify-content:space-between;font-size:14px;margin-bottom:5px}
+      .seg{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}
+      .seg button{height:14px;border:0;border-radius:2px;background:#2b3a48;padding:0}
+      .seg button.on{background:var(--c)}
+    </style>
+    <h2>Energia diária</h2>
+    <div id="energia"></div>
+  </section>
+</div>
+
+<div class="col">
+  <section class="card o2" aria-label="Atributos">
+    <style>
+      .radar-wrap{max-width:430px;margin:0 auto}
+      .radar-wrap svg{width:100%;height:auto;display:block}
+      .radar-wrap text{fill:var(--text);font-size:12.5px;font-family:var(--body)}
+      .attr-list{display:grid;gap:6px;margin-top:10px}
+      .attr-row{display:grid;grid-template-columns:12px 1fr auto auto auto;align-items:center;gap:8px;background:var(--panel2);border-radius:8px;padding:6px 8px}
+      .dot{width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
+      .attr-row b{font-weight:500}
+      .attr-row .val{min-width:42px;text-align:center;font-variant-numeric:tabular-nums}
+      .step{width:30px;height:30px;border-radius:6px;border:1px solid var(--line);background:#14202a;line-height:1;font-size:17px}
+      .step:hover{border-color:var(--cyan)}
+    </style>
+    <h2>Os 5 Pilares</h2>
+    <div class="radar-wrap"><svg id="radar" viewBox="0 0 340 300" role="img" aria-label="Gráfico pentagonal dos cinco atributos"></svg></div>
+    <div class="attr-list" id="attrList"></div>
+  </section>
+
+  <section class="card o3" aria-label="Dantian">
+    <style>
+      .dan-wrap{display:grid;justify-items:center}
+      #dantian{display:block;max-width:100%}
+      .legend{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:center;margin-top:6px;font-size:13px}
+      .legend span{display:inline-flex;align-items:center;gap:6px;color:var(--mute)}
+      .legend i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+    </style>
+    <h2>Dantian</h2>
+    <div class="dan-wrap"><canvas id="dantian" role="img" aria-label="Esfera de energia colorida conforme os atributos"></canvas></div>
+    <div class="legend" id="legend"></div>
+    <p class="mute" style="text-align:center;margin:8px 0 0">Quanto mais alto o atributo, mais a cor dele domina a esfera.</p>
+  </section>
+
+  <section class="card o8" aria-label="Missões">
+    <style>
+      .quest{display:grid;gap:4px;margin-bottom:10px}
+      .quest label{font-family:var(--display);font-style:italic;font-weight:700;color:var(--gold);font-size:18px}
+      .quest input{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%}
+    </style>
+    <div class="quest"><label for="mainQ">Missão principal</label><input id="mainQ" maxlength="140" placeholder="O que move o seu mês?"></div>
+    <div class="quest" style="margin-bottom:0"><label for="sideQ">Missão secundária</label><input id="sideQ" maxlength="140" placeholder="Algo menor para esta semana"></div>
+  </section>
+</div>
+
+<div class="col">
+  <section class="card o1" aria-label="Nível e XP">
+    <style>
+      .lvl{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+      .lvl strong{font-family:var(--display);font-size:30px;font-style:italic;color:var(--gold);line-height:1}
+      .xpbar{height:10px;border-radius:6px;background:#2b3a48;overflow:hidden;margin:10px 0 6px}
+      .xpbar div{height:100%;width:0;background:linear-gradient(90deg,#1fa37a,var(--teal));transition:width .4s}
+      #toast{min-height:20px;color:var(--teal);font-size:13px;margin-top:4px}
+    </style>
+    <div class="lvl"><strong id="lvl">Nível 1</strong><span>XP atual: <b id="xp">0</b></span></div>
+    <div class="xpbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="xpbar"><div id="xpfill"></div></div>
+    <div class="mute" id="xpnext"></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="card o4" aria-label="Meta do dia">
+    <style>
+      .goal{background:linear-gradient(180deg,#1f6e52,#1a5a44);border:1px solid #2e8a68;border-radius:10px;padding:14px;text-align:center}
+      .goal .n{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+      .goal .row{display:flex;justify-content:center;gap:8px;align-items:center;margin-top:6px}
+      .goal .step{background:#12382c;border-color:#2e8a68}
+    </style>
+    <h2>Meta diária de XP</h2>
+    <div class="goal"><div class="n"><span id="xpHoje">0</span>/<span id="alvo">10</span> XP</div>
+      <div class="row"><span class="mute" style="color:#bfe9d8">Alvo</span><button class="step" id="alvoMenos" type="button" aria-label="Diminuir alvo">−</button><button class="step" id="alvoMais" type="button" aria-label="Aumentar alvo">+</button></div></div>
+  </section>
+
+  <section class="card o5" aria-label="Tarefas do dia">
+    <style>
+      .add{display:grid;gap:8px;margin-bottom:10px}
+      .add .r{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+      .add input[type=text],.add select{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}
+      .add .chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+      .add .b{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+      .sub{font-style:italic;color:var(--blue);margin:14px 0 4px;font-size:14px}
+      .tasks{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+      .task{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:7px 6px;border-radius:6px}
+      .task:hover{background:#1a2631}
+      .task input{width:18px;height:18px;accent-color:var(--blue)}
+      .task .t{min-width:0;overflow-wrap:anywhere}
+      .task .tag{color:var(--c);font-size:13px;white-space:nowrap}
+      .task.done .t{text-decoration:line-through;color:var(--mute)}
+      .task.done .tag{opacity:.6}
+      .task .acts{display:flex;gap:2px}
+      .ic{width:28px;height:28px;border:0;background:transparent;color:var(--mute);border-radius:6px;font-size:16px;line-height:1}
+      .ic:hover{background:#26384a;color:var(--text)}
+      .empty{color:var(--mute);font-size:14px;padding:6px}
+      details.fold{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+      details.fold summary{cursor:pointer;color:var(--gold);font-family:var(--display);font-style:italic;font-weight:700;font-size:18px}
+      .pool-g{margin:10px 0}
+      .pool-g h3{margin:0 0 6px;font-size:14px;font-weight:700;color:var(--c)}
+      .chips{display:flex;flex-wrap:wrap;gap:6px}
+      .chip{display:inline-flex;align-items:center;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:3px 4px 3px 10px;font-size:13px}
+      .chip button{border:0;background:transparent;color:var(--mute);width:22px;height:22px;border-radius:50%}
+      .chip button:hover{color:var(--fis)}
+      .pool-add{display:flex;gap:6px;margin-top:6px}
+      .pool-add input{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+      .hist{display:grid;gap:4px;margin-top:8px;font-size:14px}
+      .hist div{display:flex;justify-content:space-between;background:var(--panel2);border-radius:6px;padding:6px 10px;font-variant-numeric:tabular-nums}
+    </style>
+    <h2>Tarefas do dia</h2>
+    <form class="add" id="addForm" autocomplete="off">
+      <input type="text" id="novoTxt" maxlength="100" placeholder="Escreva um exercício ou hábito" aria-label="Nova tarefa">
+      <div class="r">
+        <select id="selAttr" aria-label="Atributo"></select>
+        <select id="selXp" aria-label="XP"><option value="5">5 XP</option><option value="10" selected>10 XP</option><option value="15">15 XP</option><option value="20">20 XP</option></select>
+      </div>
+      <label class="chk"><input type="checkbox" id="chkRec"> Repetir todos os dias</label>
+      <div class="b"><button class="btn primary" type="submit">Adicionar</button><button class="btn" type="button" id="btnSorteio">Sortear exercício</button></div>
+      <div class="mute" id="formMsg" role="status" aria-live="polite"></div>
+    </form>
+    <ul class="tasks" id="tasks"></ul>
+    <div id="pendWrap" hidden><div class="sub">Pendentes de dias anteriores</div><ul class="tasks" id="pend"></ul></div>
+    <div class="mute" id="seedNote" style="margin-top:8px">As três primeiras tarefas são exemplos. Apague ou edite como quiser.</div>
+
+    <details class="fold"><summary>Banco de exercícios</summary>
+      <p class="mute" style="margin:6px 0 0">O sorteio escolhe daqui. Acrescente os seus.</p>
+      <div id="pool"></div>
+    </details>
+    <details class="fold"><summary>Arquivo dos dias</summary>
+      <div class="hist" id="hist"></div>
+    </details>
+  </section>
+</div>
+
+</main>
+
+<script>
+(function(){
+'use strict';
+var ATTRS=[
+ {id:'fis',nome:'Físico',cor:'#ff5a5f',rgb:[255,90,95]},
+ {id:'men',nome:'Mental',cor:'#4aa3ff',rgb:[74,163,255]},
+ {id:'von',nome:'Vontade',cor:'#ffb938',rgb:[255,185,56]},
+ {id:'esp',nome:'Espírito',cor:'#b673ff',rgb:[182,115,255]},
+ {id:'fun',nome:'Fundação',cor:'#3ddc97',rgb:[61,220,151]}
+];
+var ENERGIA=[{id:'hp',nome:'Vitalidade',cor:'#4ad4ff'},{id:'humor',nome:'Humor',cor:'#c58bff'},{id:'foco',nome:'Foco',cor:'#4a9dff'},{id:'mot',nome:'Motivação',cor:'#ffb938'}];
+var POOL0={
+ fis:['20 flexões','30 agachamentos','Prancha por 1 minuto','Caminhada de 20 minutos','Alongamento de 10 minutos','15 burpees','Corda por 5 minutos','Ioga por 15 minutos'],
+ men:['Ler 10 páginas','Estudar 25 min sem distração','Resolver um problema de lógica','Aprender 5 palavras novas','Resumir por escrito o que aprendi'],
+ von:['Banho gelado de 30 segundos','Levantar sem soneca','Fazer a tarefa que estou adiando','1 hora sem celular','Recusar um impulso do dia'],
+ esp:['Meditar 10 minutos','Diário de gratidão com 3 itens','Respiração 4-7-8 por 5 ciclos','Caminhar em silêncio por 10 minutos','Escrever uma reflexão curta'],
+ fun:['Dormir de 7 a 8 horas','Preparar uma refeição saudável','Arrumar o quarto','Beber 2 litros de água','Planejar o dia de amanhã']
+};
+var KEY='painel-dantian-v1';
+function hoje(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+function clone(o){return JSON.parse(JSON.stringify(o));}
+function padrao(){
+  return {xp:0,dia:hoje(),xpHoje:0,alvo:10,seed:true,
+    attrs:{fis:2,men:2,von:2,esp:2,fun:2},
+    energia:{hp:7,humor:7,foco:6,mot:6},
+    tasks:[
+      {id:uid(),txt:'Ioga por 15 minutos',attr:'fis',xp:10,done:false,rec:true,pend:false},
+      {id:uid(),txt:'Meditar 10 minutos',attr:'esp',xp:10,done:false,rec:true,pend:false},
+      {id:uid(),txt:'Ler 10 páginas',attr:'men',xp:10,done:false,rec:true,pend:false}
+    ],
+    pool:clone(POOL0),arquivo:[],avatar:null,main:'',side:''};
+}
+var S;
+function carregar(){
+  try{var raw=localStorage.getItem(KEY);if(raw){var o=JSON.parse(raw);var d=padrao();for(var k in d){if(o[k]===undefined)o[k]=d[k];}return o;}}catch(e){}
+  return padrao();
+}
+function salvar(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+S=carregar();
+
+/* ---------- helpers de DOM ---------- */
+function $(s){return document.querySelector(s);}
+function el(tag,props,kids){
+  var n=document.createElement(tag);
+  if(props){for(var k in props){
+    if(k==='class')n.className=props[k];
+    else if(k==='text')n.textContent=props[k];
+    else if(k==='style')n.setAttribute('style',props[k]);
+    else n.setAttribute(k,props[k]);}}
+  (kids||[]).forEach(function(c){n.appendChild(c);});
+  return n;
+}
+function attrDe(id){return ATTRS.filter(function(a){return a.id===id;})[0];}
+function fmt(v){return v.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:2});}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function rand(arr){return arr[Math.floor(Math.random()*arr.length)];}
+
+/* ---------- virada de dia ---------- */
+function virada(){
+  var t=hoje();if(S.dia===t)return false;
+  var feitas=S.tasks.filter(function(x){return x.done;}).length;
+  S.arquivo.unshift({d:S.dia,feitas:feitas,total:S.tasks.length,xp:S.xpHoje});
+  S.arquivo=S.arquivo.slice(0,30);
+  S.tasks=S.tasks.filter(function(x){return x.rec||!x.done;}).map(function(x){
+    return x.rec?Object.assign({},x,{done:false,pend:false}):Object.assign({},x,{pend:true});});
+  S.dia=t;S.xpHoje=0;return true;
+}
+
+/* ---------- nível e XP ---------- */
+function nivel(xp){return 1+Math.floor(xp/100);}
+function renderXp(){
+  var l=nivel(S.xp),resto=S.xp%100;
+  $('#lvl').textContent='Nível '+l;
+  $('#xp').textContent=S.xp;
+  $('#xpfill').style.width=resto+'%';
+  $('#xpbar').setAttribute('aria-valuenow',resto);
+  $('#xpnext').textContent='Para o nível '+(l+1)+' faltam '+(100-resto)+' XP';
+  $('#xpHoje').textContent=S.xpHoje;
+  $('#alvo').textContent=S.alvo;
+}
+function toast(m){var t=$('#toast');t.textContent=m;clearTimeout(toast.h);toast.h=setTimeout(function(){t.textContent='';},3500);}
+
+/* ---------- tarefas ---------- */
+function mudaXp(delta,attr){
+  var antes=nivel(S.xp);
+  S.xp=Math.max(0,S.xp+delta);
+  S.xpHoje=Math.max(0,S.xpHoje+delta);
+  S.attrs[attr]=clamp(S.attrs[attr]+delta/40,0,10);
+  var depois=nivel(S.xp);
+  if(depois>antes)toast('Você chegou ao nível '+depois+'.');
+}
+function linhaTarefa(t){
+  var a=attrDe(t.attr);
+  var cb=el('input',{type:'checkbox','aria-label':'Concluir '+t.txt});
+  cb.checked=t.done;cb.dataset.id=t.id;cb.dataset.a='toggle';
+  var acts=el('div',{class:'acts'});
+  if(t.sort){var r=el('button',{class:'ic',type:'button','aria-label':'Sortear outro','title':'Sortear outro',text:'↻'});r.dataset.id=t.id;r.dataset.a='reroll';acts.appendChild(r);}
+  var x=el('button',{class:'ic',type:'button','aria-label':'Apagar','title':'Apagar',text:'×'});x.dataset.id=t.id;x.dataset.a='del';acts.appendChild(x);
+  var texto=el('div',{class:'t'});
+  texto.appendChild(document.createTextNode(t.txt+' '));
+  var tag=el('span',{class:'tag',text:'+ '+a.nome+' · '+t.xp+' XP'+(t.rec?' · diária':'')});
+  tag.style.setProperty('--c',a.cor);
+  texto.appendChild(tag);
+  var li=el('li',{class:'task'+(t.done?' done':'')},[cb,texto,acts]);
+  return li;
+}
+function renderTarefas(){
+  var ul=$('#tasks'),pu=$('#pend');ul.textContent='';pu.textContent='';
+  var hojeL=S.tasks.filter(function(t){return !t.pend;}),pend=S.tasks.filter(function(t){return t.pend;});
+  if(!hojeL.length)ul.appendChild(el('li',{class:'empty',text:'Nenhuma tarefa hoje. Escreva uma ou sorteie.'}));
+  hojeL.forEach(function(t){ul.appendChild(linhaTarefa(t));});
+  pend.forEach(function(t){pu.appendChild(linhaTarefa(t));});
+  $('#pendWrap').hidden=!pend.length;
+  $('#seedNote').hidden=!S.seed;
+}
+function addTarefa(o){
+  S.seed=false;
+  S.tasks.push({id:uid(),txt:o.txt,attr:o.attr,xp:o.xp,done:false,rec:!!o.rec,pend:false,sort:!!o.sort});
+}
+function msgForm(m){$('#formMsg').textContent=m;}
+function sortear(){
+  var sel=$('#selAttr').value,a=sel==='any'?rand(ATTRS).id:sel,pool=S.pool[a]||[];
+  if(!pool.length){msgForm('O banco de '+attrDe(a).nome+' está vazio. Adicione exercícios abaixo.');return;}
+  var usados={};S.tasks.forEach(function(t){usados[t.txt]=1;});
+  var op=pool.filter(function(x){return !usados[x];});if(!op.length)op=pool;
+  addTarefa({txt:rand(op),attr:a,xp:+$('#selXp').value,rec:$('#chkRec').checked,sort:true});
+  msgForm('Sorteado em '+attrDe(a).nome+'.');
+  tudo();
+}
+$('#addForm').addEventListener('submit',function(e){
+  e.preventDefault();
+  var txt=$('#novoTxt').value.trim(),a=$('#selAttr').value;
+  if(!txt){msgForm('Escreva o exercício ou use “Sortear exercício”.');return;}
+  if(a==='any'){msgForm('Escolha um atributo para a sua tarefa.');return;}
+  addTarefa({txt:txt,attr:a,xp:+$('#selXp').value,rec:$('#chkRec').checked});
+  $('#novoTxt').value='';msgForm('');tudo();
+});
+$('#btnSorteio').addEventListener('click',sortear);
+function aoClicarTarefa(e){
+  var b=e.target.closest('[data-a]');if(!b)return;
+  if(b.dataset.a!=='del'&&b.dataset.a!=='reroll')return;
+  var t=S.tasks.filter(function(x){return x.id===b.dataset.id;})[0];if(!t)return;
+  if(b.dataset.a==='del'){S.tasks=S.tasks.filter(function(x){return x!==t;});S.seed=false;}
+  if(b.dataset.a==='reroll'){
+    var pool=(S.pool[t.attr]||[]).filter(function(x){return x!==t.txt;});
+    if(pool.length)t.txt=rand(pool);
+  }
+  tudo();
+}
+function aoMarcar(e){
+  var b=e.target;if(b.dataset.a!=='toggle')return;
+  var t=S.tasks.filter(function(x){return x.id===b.dataset.id;})[0];if(!t)return;
+  t.done=b.checked;
+  if(t.done){t.pend=false;mudaXp(t.xp,t.attr);}else mudaXp(-t.xp,t.attr);
+  tudo();
+}
+$('#tasks').addEventListener('click',aoClicarTarefa);$('#pend').addEventListener('click',aoClicarTarefa);
+$('#tasks').addEventListener('change',aoMarcar);$('#pend').addEventListener('change',aoMarcar);
+
+/* ---------- selects ---------- */
+(function(){
+  var s=$('#selAttr');
+  ATTRS.forEach(function(a){s.appendChild(el('option',{value:a.id,text:a.nome}));});
+  s.appendChild(el('option',{value:'any',text:'Qualquer (sorteio)'}));
+})();
+
+/* ---------- banco de exercícios ---------- */
+function renderPool(){
+  var box=$('#pool');box.textContent='';
+  ATTRS.forEach(function(a){
+    var g=el('div',{class:'pool-g'});g.style.setProperty('--c',a.cor);
+    g.appendChild(el('h3',{text:a.nome}));
+    var chips=el('div',{class:'chips'});
+    S.pool[a.id].forEach(function(txt,i){
+      var x=el('button',{type:'button','aria-label':'Remover '+txt,text:'×'});x.dataset.a='rm';x.dataset.at=a.id;x.dataset.i=i;
+      chips.appendChild(el('span',{class:'chip'},[el('span',{text:txt}),x]));
+    });
+    g.appendChild(chips);
+    var inp=el('input',{type:'text',id:'pi-'+a.id,maxlength:'80',placeholder:'Novo exercício de '+a.nome,'aria-label':'Novo exercício de '+a.nome});
+    var bt=el('button',{class:'btn',type:'button',text:'Adicionar'});bt.dataset.a='padd';bt.dataset.at=a.id;
+    g.appendChild(el('div',{class:'pool-add'},[inp,bt]));
+    box.appendChild(g);
+  });
+}
+$('#pool').addEventListener('click',function(e){
+  var b=e.target.closest('[data-a]');if(!b)return;
+  var at=b.dataset.at;
+  if(b.dataset.a==='rm'){S.pool[at].splice(+b.dataset.i,1);}
+  if(b.dataset.a==='padd'){var v=$('#pi-'+at).value.trim();if(!v)return;S.pool[at].push(v);}
+  renderPool();salvar();
+});
+$('#pool').addEventListener('keydown',function(e){
+  if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();var b=e.target.parentNode.querySelector('[data-a=padd]');if(b)b.click();}
+});
+
+/* ---------- arquivo ---------- */
+function renderHist(){
+  var h=$('#hist');h.textContent='';
+  if(!S.arquivo.length){h.appendChild(el('div',{text:'Ainda sem dias arquivados.'}));return;}
+  S.arquivo.forEach(function(r){
+    var p=r.d.split('-');
+    h.appendChild(el('div',{},[el('span',{text:p[2]+'/'+p[1]+'/'+p[0]}),el('span',{text:r.feitas+'/'+r.total+' tarefas · '+r.xp+' XP'})]));
+  });
+}
+
+/* ---------- radar ---------- */
+var CX=170,CY=152,R=108,NS='http://www.w3.org/2000/svg';
+function ang(i){return -Math.PI/2+i*2*Math.PI/5;}
+function ponto(i,v){var r=R*v/10,a=ang(i);return [CX+r*Math.cos(a),CY+r*Math.sin(a)];}
+function sv(tag,at){var n=document.createElementNS(NS,tag);for(var k in at)n.setAttribute(k,at[k]);return n;}
+var radarPoly,radarDots=[];
+function montarRadar(){
+  var s=$('#radar');
+  for(var k=1;k<=10;k++){
+    var pts=ATTRS.map(function(_,i){return ponto(i,k).join(',');}).join(' ');
+    s.appendChild(sv('polygon',{points:pts,fill:'none',stroke:k===10?'#3d556a':'#26384a','stroke-width':k===10?1.3:.8}));
+  }
+  ATTRS.forEach(function(a,i){
+    var p=ponto(i,10);
+    s.appendChild(sv('line',{x1:CX,y1:CY,x2:p[0],y2:p[1],stroke:'#2d4357','stroke-width':.8}));
+  });
+  radarPoly=sv('polygon',{fill:'rgba(61,220,151,.38)',stroke:'#3ddc97','stroke-width':2,'stroke-linejoin':'round'});
+  s.appendChild(radarPoly);
+  ATTRS.forEach(function(a,i){
+    var d=sv('circle',{r:5,fill:a.cor,stroke:'#0c131a','stroke-width':1.5});radarDots.push(d);s.appendChild(d);
+    var p=ponto(i,10),dx=p[0]-CX,dy=p[1]-CY,tx=CX+dx*1.2,ty=CY+dy*1.2+(i===0?-4:i>=3?10:4);
+    var anchor=Math.abs(dx)<6?'middle':dx>0?'start':'end';
+    if(i===1)tx=p[0]+10;if(i===4)tx=p[0]-10;if(i===2||i===3){tx=p[0]+(i===2?8:-8);}
+    var t=sv('text',{x:tx,y:ty,'text-anchor':anchor});t.textContent=a.nome;s.appendChild(t);
+  });
+}
+function renderRadar(){
+  radarPoly.setAttribute('points',ATTRS.map(function(a,i){return ponto(i,S.attrs[a.id]).join(',');}).join(' '));
+  ATTRS.forEach(function(a,i){var p=ponto(i,S.attrs[a.id]);radarDots[i].setAttribute('cx',p[0]);radarDots[i].setAttribute('cy',p[1]);});
+}
+function renderAttrList(){
+  var box=$('#attrList');box.textContent='';
+  ATTRS.forEach(function(a){
+    var row=el('div',{class:'attr-row'});row.style.setProperty('--c',a.cor);
+    var m=el('button',{class:'step',type:'button','aria-label':'Diminuir '+a.nome,text:'−'});m.dataset.a='m';m.dataset.at=a.id;
+    var p=el('button',{class:'step',type:'button','aria-label':'Aumentar '+a.nome,text:'+'});p.dataset.a='p';p.dataset.at=a.id;
+    row.appendChild(el('span',{class:'dot'}));
+    row.appendChild(el('b',{text:a.nome}));
+    row.appendChild(m);
+    row.appendChild(el('span',{class:'val',text:fmt(S.attrs[a.id])}));
+    row.appendChild(p);
+    box.appendChild(row);
+  });
+}
+$('#attrList').addEventListener('click',function(e){
+  var b=e.target.closest('[data-a]');if(!b)return;
+  var id=b.dataset.at;S.attrs[id]=clamp(S.attrs[id]+(b.dataset.a==='p'?.5:-.5),0,10);
+  atributos();salvar();
+});
+
+/* ---------- energia ---------- */
+function renderEnergia(){
+  var box=$('#energia');box.textContent='';
+  ENERGIA.forEach(function(en){
+    var v=S.energia[en.id],seg=el('div',{class:'seg',role:'group','aria-label':en.nome});
+    for(var i=1;i<=10;i++){
+      var b=el('button',{type:'button','aria-label':en.nome+' '+i,class:i<=v?'on':''});b.style.setProperty('--c',en.cor);b.dataset.e=en.id;b.dataset.v=i;seg.appendChild(b);
+    }
+    box.appendChild(el('div',{class:'meter'},[el('div',{class:'meter-h'},[el('span',{text:en.nome}),el('span',{class:'mute',text:v+'/10'})]),seg]));
+  });
+}
+$('#energia').addEventListener('click',function(e){
+  var b=e.target.closest('[data-e]');if(!b)return;
+  var v=+b.dataset.v;S.energia[b.dataset.e]=(S.energia[b.dataset.e]===v)?v-1:v;
+  renderEnergia();salvar();
+});
+
+/* ---------- meta, missões ---------- */
+$('#alvoMais').addEventListener('click',function(){S.alvo=Math.min(200,S.alvo+5);renderXp();salvar();});
+$('#alvoMenos').addEventListener('click',function(){S.alvo=Math.max(5,S.alvo-5);renderXp();salvar();});
+$('#mainQ').value=S.main;$('#sideQ').value=S.side;
+$('#mainQ').addEventListener('input',function(e){S.main=e.target.value;salvar();});
+$('#sideQ').addEventListener('input',function(e){S.side=e.target.value;salvar();});
+
+/* ---------- avatar ---------- */
+function renderAvatar(){
+  var img=$('#avatarImg');
+  if(S.avatar){img.src=S.avatar;img.hidden=false;$('#avatarPh').hidden=true;}
+  else{img.hidden=true;$('#avatarPh').hidden=false;}
+}
+$('#btnAvatar').addEventListener('click',function(){$('#fileAvatar').click();});
+$('#btnAvatarX').addEventListener('click',function(){S.avatar=null;renderAvatar();salvar();});
+$('#fileAvatar').addEventListener('change',function(e){
+  var f=e.target.files&&e.target.files[0];if(!f)return;
+  var rd=new FileReader();
+  rd.onload=function(){
+    var im=new Image();
+    im.onload=function(){
+      var W=360,H=480,c=document.createElement('canvas');c.width=W;c.height=H;var g=c.getContext('2d');
+      var s=Math.max(W/im.width,H/im.height),w=im.width*s,h=im.height*s;
+      g.drawImage(im,(W-w)/2,(H-h)/2,w,h);
+      S.avatar=c.toDataURL('image/jpeg',.82);renderAvatar();salvar();
+    };
+    im.src=rd.result;
+  };
+  rd.readAsDataURL(f);e.target.value='';
+});
+
+/* ---------- dantian (canvas) ---------- */
+var cv=$('#dantian'),g2=cv.getContext('2d'),SZ=300,DPR=1;
+var reduz=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var N=1100,P=[];
+for(var i=0;i<N;i++){
+  var th=Math.acos(2*Math.random()-1),ph=Math.random()*Math.PI*2,r=Math.cbrt(Math.random());
+  P.push({x:r*Math.sin(th)*Math.cos(ph),y:r*Math.cos(th),z:r*Math.sin(th)*Math.sin(ph),r:r,u:Math.random(),s:.6+Math.random()*1.3});
+}
+var W=[.2,.2,.2,.2,.2],alvoW=[.2,.2,.2,.2,.2],totalAttr=1;
+function pesos(){
+  var v=ATTRS.map(function(a){return Math.pow(S.attrs[a.id],1.7)+.03;});
+  var t=v.reduce(function(a,b){return a+b;},0);alvoW=v.map(function(x){return x/t;});
+  totalAttr=ATTRS.reduce(function(a,x){return a+S.attrs[x.id];},0);
+}
+function ajusta(){
+  var w=cv.parentNode.clientWidth||300;SZ=Math.min(w,420);DPR=Math.min(2,window.devicePixelRatio||1);
+  cv.style.width=SZ+'px';cv.style.height=SZ+'px';cv.width=Math.round(SZ*DPR);cv.height=Math.round(SZ*DPR);
+}
+function desenha(t){
+  var s=cv.width,c=s/2,Rr=s*.27,i,k;
+  g2.globalCompositeOperation='source-over';g2.clearRect(0,0,s,s);
+  for(k=0;k<5;k++)W[k]+=(alvoW[k]-W[k])*.06;
+  var cum=[],acc=0,mix=[0,0,0];
+  for(k=0;k<5;k++){acc+=W[k];cum.push(acc);mix[0]+=ATTRS[k].rgb[0]*W[k];mix[1]+=ATTRS[k].rgb[1]*W[k];mix[2]+=ATTRS[k].rgb[2]*W[k];}
+  var mc=Math.round(mix[0])+','+Math.round(mix[1])+','+Math.round(mix[2]);
+  var gl=g2.createRadialGradient(c,c,0,c,c,Rr*1.25);
+  gl.addColorStop(0,'rgba('+mc+',.45)');gl.addColorStop(.7,'rgba('+mc+',.14)');gl.addColorStop(1,'rgba('+mc+',0)');
+  g2.fillStyle=gl;g2.fillRect(0,0,s,s);
+  g2.globalCompositeOperation='lighter';
+  var cosT=Math.cos(.5),sinT=Math.sin(.5);
+  for(i=0;i<N;i++){
+    var p=P[i],a=t*.00035/(.2+p.r)+p.r*2.4,ca=Math.cos(a),sa=Math.sin(a);
+    var x=p.x*ca+p.z*sa,z=-p.x*sa+p.z*ca,y=p.y*.92;
+    var y1=y*cosT-z*sinT,z1=y*sinT+z*cosT;
+    var idx=0;while(idx<4&&p.u>cum[idx])idx++;
+    var col=ATTRS[idx].rgb,al=(.25+.6*(z1+1)/2).toFixed(2),sz=p.s*(.7+.45*(z1+1)/2)*DPR;
+    g2.fillStyle='rgba('+col[0]+','+col[1]+','+col[2]+','+al+')';
+    g2.fillRect(c+x*Rr-sz/2,c+y1*Rr-sz/2,sz,sz);
+  }
+  g2.globalCompositeOperation='source-over';
+  g2.lineWidth=1.2*DPR;g2.strokeStyle='rgba('+mc+',.35)';
+  g2.beginPath();g2.arc(c,c,Rr*1.02,0,Math.PI*2);g2.stroke();
+  /* anéis do painel, em ciano */
+  var rot=t*.0002;
+  g2.strokeStyle='rgba(39,211,230,.85)';g2.lineWidth=2.2*DPR;
+  for(k=0;k<3;k++){g2.beginPath();g2.arc(c,c,Rr*1.2,rot+k*2.09+.15,rot+k*2.09+1.2);g2.stroke();}
+  g2.strokeStyle='rgba(39,211,230,.4)';g2.lineWidth=1*DPR;
+  g2.beginPath();g2.arc(c,c,Rr*1.3,-rot*1.4,-rot*1.4+4.2);g2.stroke();
+  for(k=0;k<60;k++){
+    var aa=k/60*Math.PI*2,r1=Rr*1.36,r2=Rr*(k%5===0?1.43:1.4);
+    g2.strokeStyle='rgba(39,211,230,'+(k%5===0?.55:.25)+')';
+    g2.beginPath();g2.moveTo(c+Math.cos(aa)*r1,c+Math.sin(aa)*r1);g2.lineTo(c+Math.cos(aa)*r2,c+Math.sin(aa)*r2);g2.stroke();
+  }
+  /* valores dos atributos nos 5 cantos do painel */
+  g2.font='700 '+Math.round(11*DPR)+'px '+getComputedStyle(document.body).fontFamily;g2.textAlign='center';g2.textBaseline='middle';
+  ATTRS.forEach(function(a,j){
+    var an=ang(j),rr=Rr*1.58;
+    g2.fillStyle=a.cor;g2.fillText(fmt(S.attrs[a.id]),c+Math.cos(an)*rr,c+Math.sin(an)*rr);
+  });
+}
+var rafId=0;
+function loop(t){desenha(t);rafId=requestAnimationFrame(loop);}
+function renderDantian(){
+  pesos();
+  var lg=$('#legend');lg.textContent='';
+  ATTRS.forEach(function(a,i){
+    var sp=el('span',{},[el('i'),document.createTextNode(a.nome+' '+Math.round(alvoW[i]*100)+'%')]);sp.style.setProperty('--c',a.cor);lg.appendChild(sp);
+  });
+  if(reduz){W=alvoW.slice();desenha(0);}
+}
+window.addEventListener('resize',function(){ajusta();if(reduz)desenha(0);});
+
+/* ---------- orquestra ---------- */
+function atributos(){renderRadar();renderAttrList();renderDantian();}
+function tudo(){renderTarefas();renderXp();atributos();salvar();}
+
+function iniciar(){
+  virada();
+  montarRadar();renderPool();renderHist();renderEnergia();renderAvatar();
+  tudo();renderHist();
+  ajusta();W=alvoW.slice();
+  if(reduz)desenha(0);else rafId=requestAnimationFrame(loop);
+}
+iniciar();
+setInterval(function(){if(virada()){tudo();renderHist();toast('Novo dia. As tarefas diárias foram reiniciadas.');}},60000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&virada()){tudo();renderHist();}});
+})();
+</script>
+</body>
+</html>
