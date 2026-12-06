@@ -103,7 +103,8 @@ h2{font-family:var(--display);font-style:italic;font-weight:700;color:var(--gold
     <h2>Dantian</h2>
     <div class="dan-wrap"><canvas id="dantian" role="img" aria-label="Esfera de energia colorida conforme os atributos"></canvas></div>
     <div class="legend" id="legend"></div>
-    <p class="mute" style="text-align:center;margin:8px 0 0">Quanto mais alto o atributo, mais a cor dele domina a esfera.</p>
+    <p class="mute" style="text-align:center;margin:8px 0 0" id="dantianInfo"></p>
+    <p class="mute" style="text-align:center;margin:4px 0 0">Atributos altos dão mais cor à esfera. Reinos altos deixam a esfera mais densa e concentrada.</p>
   </section>
 
   <section class="card o8" aria-label="Missões">
@@ -120,16 +121,23 @@ h2{font-family:var(--display);font-style:italic;font-weight:700;color:var(--gold
 <div class="col">
   <section class="card o1" aria-label="Nível e XP">
     <style>
-      .lvl{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
-      .lvl strong{font-family:var(--display);font-size:30px;font-style:italic;color:var(--gold);line-height:1}
+      .lvl{display:block}
+      .lvl strong{font-family:var(--display);font-size:25px;font-style:italic;color:var(--gold);line-height:1.1;text-wrap:balance}
+      .ladder{margin:8px 0 0;padding-left:22px;display:grid;gap:3px;font-size:13px;color:var(--text)}
+      .ladder li.past{color:var(--mute)}
+      .ladder li.cur{color:var(--gold);font-weight:700}
       .xpbar{height:10px;border-radius:6px;background:#2b3a48;overflow:hidden;margin:10px 0 6px}
       .xpbar div{height:100%;width:0;background:linear-gradient(90deg,#1fa37a,var(--teal));transition:width .4s}
       #toast{min-height:20px;color:var(--teal);font-size:13px;margin-top:4px}
     </style>
-    <div class="lvl"><strong id="lvl">Nível 1</strong><span>XP atual: <b id="xp">0</b></span></div>
+    <div class="mute">Reino</div>
+    <div class="lvl"><strong id="lvl"></strong></div>
+    <div class="mute" id="fase"></div>
+    <div style="margin-top:6px">XP atual: <b id="xp">0</b></div>
     <div class="xpbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="xpbar"><div id="xpfill"></div></div>
     <div class="mute" id="xpnext"></div>
     <div id="toast" role="status" aria-live="polite"></div>
+    <details class="fold"><summary>Caminho dos reinos</summary><ol class="ladder" id="ladder"></ol></details>
   </section>
 
   <section class="card o4" aria-label="Meta do dia">
@@ -273,28 +281,39 @@ function virada(){
   S.dia=t;S.xpHoje=0;return true;
 }
 
-/* ---------- nível e XP ---------- */
-function nivel(xp){return 1+Math.floor(xp/100);}
+/* ---------- reinos (níveis) e XP ---------- */
+var REINOS=['Mestre de Terceira Categoria','Mestre de Segunda Categoria','Mestre de Primeira Categoria','Mestre do Pico','Três Flores Reunidas no Pico'];
+var FASES=['Início','Meio','Último'];
+var FINAL='Cinco Energias Convergindo na Origem';
+var XP_EST=100,MAXE=15; /* 100 XP por estágio; 15 estágios + reino final = 16 */
+function estagio(xp){return Math.min(MAXE,Math.floor(xp/XP_EST));}
+function nomeEst(e){return e>=MAXE?{reino:FINAL,fase:''}:{reino:REINOS[Math.floor(e/3)],fase:FASES[e%3]};}
+function rotulo(e){var n=nomeEst(e);return n.fase?n.reino+' · '+n.fase:n.reino;}
 function renderXp(){
-  var l=nivel(S.xp),resto=S.xp%100;
-  $('#lvl').textContent='Nível '+l;
+  var e=estagio(S.xp),n=nomeEst(e),resto=e>=MAXE?XP_EST:S.xp%XP_EST;
+  $('#lvl').textContent=n.reino;
+  $('#fase').textContent=(n.fase?'Estágio: '+n.fase:'Reino final')+' · '+(e+1)+' de '+(MAXE+1);
   $('#xp').textContent=S.xp;
   $('#xpfill').style.width=resto+'%';
   $('#xpbar').setAttribute('aria-valuenow',resto);
-  $('#xpnext').textContent='Para o nível '+(l+1)+' faltam '+(100-resto)+' XP';
+  $('#xpnext').textContent=e>=MAXE?'Você alcançou o reino final. O XP continua contando.':'Para '+rotulo(e+1)+' faltam '+(XP_EST-S.xp%XP_EST)+' XP';
   $('#xpHoje').textContent=S.xpHoje;
   $('#alvo').textContent=S.alvo;
+  var ol=$('#ladder');ol.textContent='';
+  for(var i=0;i<=MAXE;i++){
+    ol.appendChild(el('li',{class:i===e?'cur':i<e?'past':'',text:rotulo(i)+' · '+(i*XP_EST)+' XP'}));
+  }
 }
 function toast(m){var t=$('#toast');t.textContent=m;clearTimeout(toast.h);toast.h=setTimeout(function(){t.textContent='';},3500);}
 
 /* ---------- tarefas ---------- */
 function mudaXp(delta,attr){
-  var antes=nivel(S.xp);
+  var antes=estagio(S.xp);
   S.xp=Math.max(0,S.xp+delta);
   S.xpHoje=Math.max(0,S.xpHoje+delta);
   S.attrs[attr]=clamp(S.attrs[attr]+delta/40,0,10);
-  var depois=nivel(S.xp);
-  if(depois>antes)toast('Você chegou ao nível '+depois+'.');
+  var depois=estagio(S.xp);
+  if(depois>antes)toast('Novo estágio: '+rotulo(depois)+'.');
 }
 function linhaTarefa(t){
   var a=attrDe(t.attr);
@@ -511,41 +530,86 @@ $('#fileAvatar').addEventListener('change',function(e){
 /* ---------- dantian (canvas) ---------- */
 var cv=$('#dantian'),g2=cv.getContext('2d'),SZ=300,DPR=1;
 var reduz=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-var N=1100,P=[];
-for(var i=0;i<N;i++){
+var NMAX=1700,P=[];
+for(var i=0;i<NMAX;i++){
   var th=Math.acos(2*Math.random()-1),ph=Math.random()*Math.PI*2,r=Math.cbrt(Math.random());
-  P.push({x:r*Math.sin(th)*Math.cos(ph),y:r*Math.cos(th),z:r*Math.sin(th)*Math.sin(ph),r:r,u:Math.random(),s:.6+Math.random()*1.3});
+  P.push({ux:Math.sin(th)*Math.cos(ph),uy:Math.cos(th),uz:Math.sin(th)*Math.sin(ph),r:r,u:Math.random(),s:.6+Math.random()*1.3});
 }
-var W=[.2,.2,.2,.2,.2],alvoW=[.2,.2,.2,.2,.2],totalAttr=1;
+/* linhas do reino final: 5 cores x 3 órbitas, todas com a mesma espessura */
+var LINHAS=[];
+for(var kk=0;kk<5;kk++)for(var mm=0;mm<3;mm++){
+  var jj=kk*3+mm;
+  LINHAS.push({k:kk,a:jj*2.399963,b:jj*1.1+.4,sp:.00022*(1+(jj%4)*.3)*(jj%2?1:-1),rad:.62+.38*(mm/2)+.04*Math.sin(jj)});
+}
+var W=[.2,.2,.2,.2,.2],alvoW=[.2,.2,.2,.2,.2],tQ=0,Qa=0,tConv=0,conv=0;
 function pesos(){
+  var e=estagio(S.xp);
   var v=ATTRS.map(function(a){return Math.pow(S.attrs[a.id],1.7)+.03;});
+  if(e>=MAXE)v=[1,1,1,1,1];
   var t=v.reduce(function(a,b){return a+b;},0);alvoW=v.map(function(x){return x/t;});
-  totalAttr=ATTRS.reduce(function(a,x){return a+S.attrs[x.id];},0);
+  tQ=e/MAXE;tConv=e>=MAXE?1:0;
 }
 function ajusta(){
   var w=cv.parentNode.clientWidth||300;SZ=Math.min(w,420);DPR=Math.min(2,window.devicePixelRatio||1);
   cv.style.width=SZ+'px';cv.style.height=SZ+'px';cv.width=Math.round(SZ*DPR);cv.height=Math.round(SZ*DPR);
 }
+function linhas(c,Rr,t,cosT,sinT){
+  var STEPS=64,L,j,i;
+  g2.lineCap='round';
+  for(j=0;j<LINHAS.length;j++){
+    L=LINHAS[j];
+    var ca=Math.cos(L.a),sa=Math.sin(L.a),b=L.b+t*L.sp,cb=Math.cos(b),sb=Math.sin(b),pts=[];
+    for(i=0;i<=STEPS;i++){
+      var u=i/STEPS*Math.PI*2,x0=Math.cos(u),y0=Math.sin(u);
+      var y1=y0*ca,z1=y0*sa;
+      var x2=x0*cb+z1*sb,z2=-x0*sb+z1*cb;
+      var y3=y1*cosT-z2*sinT,z3=y1*sinT+z2*cosT;
+      pts.push([c+x2*L.rad*Rr,c+y3*L.rad*Rr,z3]);
+    }
+    var rgb=ATTRS[L.k].rgb,col=rgb[0]+','+rgb[1]+','+rgb[2],pass;
+    for(pass=0;pass<2;pass++){
+      g2.beginPath();
+      for(i=0;i<STEPS;i++){
+        var front=(pts[i][2]+pts[i+1][2])>=0;
+        if(front===(pass===1)){g2.moveTo(pts[i][0],pts[i][1]);g2.lineTo(pts[i+1][0],pts[i+1][1]);}
+      }
+      g2.strokeStyle='rgba('+col+','+(pass?(.95*conv):(.3*conv)).toFixed(2)+')';
+      g2.lineWidth=(pass?2:1.2)*DPR;
+      g2.stroke();
+    }
+  }
+}
 function desenha(t){
   var s=cv.width,c=s/2,Rr=s*.27,i,k;
   g2.globalCompositeOperation='source-over';g2.clearRect(0,0,s,s);
   for(k=0;k<5;k++)W[k]+=(alvoW[k]-W[k])*.06;
+  Qa+=(tQ-Qa)*.04;conv+=(tConv-conv)*.03;
   var cum=[],acc=0,mix=[0,0,0];
   for(k=0;k<5;k++){acc+=W[k];cum.push(acc);mix[0]+=ATTRS[k].rgb[0]*W[k];mix[1]+=ATTRS[k].rgb[1]*W[k];mix[2]+=ATTRS[k].rgb[2]*W[k];}
   var mc=Math.round(mix[0])+','+Math.round(mix[1])+','+Math.round(mix[2]);
   var gl=g2.createRadialGradient(c,c,0,c,c,Rr*1.25);
-  gl.addColorStop(0,'rgba('+mc+',.45)');gl.addColorStop(.7,'rgba('+mc+',.14)');gl.addColorStop(1,'rgba('+mc+',0)');
+  gl.addColorStop(0,'rgba('+mc+','+(.3+.25*Qa+.15*conv).toFixed(2)+')');gl.addColorStop(.7,'rgba('+mc+',.14)');gl.addColorStop(1,'rgba('+mc+',0)');
   g2.fillStyle=gl;g2.fillRect(0,0,s,s);
   g2.globalCompositeOperation='lighter';
-  var cosT=Math.cos(.5),sinT=Math.sin(.5);
-  for(i=0;i<N;i++){
-    var p=P[i],a=t*.00035/(.2+p.r)+p.r*2.4,ca=Math.cos(a),sa=Math.sin(a);
-    var x=p.x*ca+p.z*sa,z=-p.x*sa+p.z*ca,y=p.y*.92;
-    var y1=y*cosT-z*sinT,z1=y*sinT+z*cosT;
-    var idx=0;while(idx<4&&p.u>cum[idx])idx++;
-    var col=ATTRS[idx].rgb,al=(.25+.6*(z1+1)/2).toFixed(2),sz=p.s*(.7+.45*(z1+1)/2)*DPR;
-    g2.fillStyle='rgba('+col[0]+','+col[1]+','+col[2]+','+al+')';
-    g2.fillRect(c+x*Rr-sz/2,c+y1*Rr-sz/2,sz,sz);
+  var cosT=Math.cos(.5),sinT=Math.sin(.5),pa=1-conv;
+  if(pa>.02){
+    var n=Math.round(260+(NMAX-260)*Qa),esc=1+.55*Qa,expo=1+1.4*Qa;
+    for(i=0;i<n;i++){
+      var p=P[i],rr=Math.pow(p.r,expo),a=t*.00035/(.2+p.r)+p.r*2.4,ca=Math.cos(a),sa=Math.sin(a);
+      var px=p.ux*rr,py=p.uy*rr*.92,pz=p.uz*rr;
+      var x=px*ca+pz*sa,z=-px*sa+pz*ca;
+      var y1=py*cosT-z*sinT,z1=py*sinT+z*cosT;
+      var idx=0;while(idx<4&&p.u>cum[idx])idx++;
+      var col=ATTRS[idx].rgb,al=((.25+.6*(z1+1)/2)*(.75+.25*Qa)*pa).toFixed(2),sz=p.s*(.7+.45*(z1+1)/2)*esc*DPR;
+      g2.fillStyle='rgba('+col[0]+','+col[1]+','+col[2]+','+al+')';
+      g2.fillRect(c+x*Rr-sz/2,c+y1*Rr-sz/2,sz,sz);
+    }
+  }
+  if(conv>.02){
+    linhas(c,Rr,t,cosT,sinT);
+    var core=g2.createRadialGradient(c,c,0,c,c,Rr*.35);
+    core.addColorStop(0,'rgba(255,255,255,'+(.55*conv).toFixed(2)+')');core.addColorStop(1,'rgba(255,255,255,0)');
+    g2.fillStyle=core;g2.fillRect(0,0,s,s);
   }
   g2.globalCompositeOperation='source-over';
   g2.lineWidth=1.2*DPR;g2.strokeStyle='rgba('+mc+',.35)';
@@ -572,11 +636,13 @@ var rafId=0;
 function loop(t){desenha(t);rafId=requestAnimationFrame(loop);}
 function renderDantian(){
   pesos();
+  var e=estagio(S.xp);
   var lg=$('#legend');lg.textContent='';
   ATTRS.forEach(function(a,i){
     var sp=el('span',{},[el('i'),document.createTextNode(a.nome+' '+Math.round(alvoW[i]*100)+'%')]);sp.style.setProperty('--c',a.cor);lg.appendChild(sp);
   });
-  if(reduz){W=alvoW.slice();desenha(0);}
+  $('#dantianInfo').textContent=e>=MAXE?'Equilíbrio perfeito: as cinco energias orbitam a origem em partes iguais.':rotulo(e)+' · densidade '+Math.round(tQ*100)+'%';
+  if(reduz){W=alvoW.slice();Qa=tQ;conv=tConv;desenha(0);}
 }
 window.addEventListener('resize',function(){ajusta();if(reduz)desenha(0);});
 
@@ -588,7 +654,7 @@ function iniciar(){
   virada();
   montarRadar();renderPool();renderHist();renderEnergia();renderAvatar();
   tudo();renderHist();
-  ajusta();W=alvoW.slice();
+  ajusta();W=alvoW.slice();Qa=tQ;conv=tConv;
   if(reduz)desenha(0);else rafId=requestAnimationFrame(loop);
 }
 iniciar();
