@@ -193,18 +193,19 @@ h2{font-family:var(--display);font-style:italic;font-weight:700;color:var(--gold
       <input type="text" id="novoTxt" maxlength="100" placeholder="Escreva um exercício ou hábito" aria-label="Nova tarefa">
       <div class="r">
         <select id="selAttr" aria-label="Atributo"></select>
-        <input type="number" id="selXp" min="1" max="1000" step="1" value="10" inputmode="numeric" aria-label="XP da tarefa" placeholder="XP">
+        <input type="number" id="selXp" min="1" max="1000" step="1" value="10" inputmode="numeric" aria-label="XP base da tarefa" placeholder="XP base" title="XP base: cresce a cada estágio nos exercícios que evoluem">
       </div>
       <label class="chk"><input type="checkbox" id="chkRec"> Repetir todos os dias</label>
       <div class="b"><button class="btn primary" type="submit">Adicionar</button><button class="btn" type="button" id="btnSorteio">Sortear exercício</button></div>
       <div class="mute" id="formMsg" role="status" aria-live="polite"></div>
+      <div class="mute">O XP digitado é o valor do início. Nos exercícios sorteados, o número e o XP sobem 50% do valor base a cada estágio. Na sua própria tarefa, escreva {10} polichinelos para ela evoluir também.</div>
     </form>
     <ul class="tasks" id="tasks"></ul>
     <div id="pendWrap" hidden><div class="sub">Pendentes de dias anteriores</div><ul class="tasks" id="pend"></ul></div>
     <div class="mute" id="seedNote" style="margin-top:8px">As três primeiras tarefas são exemplos. Apague ou edite como quiser.</div>
 
     <details class="fold"><summary>Banco de exercícios</summary>
-      <p class="mute" style="margin:6px 0 0">O sorteio escolhe daqui. Acrescente os seus.</p>
+      <p class="mute" style="margin:6px 0 0">O sorteio escolhe daqui. Para um exercício evoluir, escreva o número entre chaves: <b>{10} polichinelos</b> começa em 10 e cresce a cada estágio. Use <b>{10:60}</b> para travar o máximo em 60. Para níveis de texto, separe com barra: <b>puzzle fácil|puzzle mediano|puzzle difícil</b>. O 5↑ nas etiquetas marca o número que cresce.</p>
       <div id="pool"></div>
     </details>
     <details class="fold"><summary>Arquivo dos dias</summary>
@@ -226,31 +227,47 @@ var ATTRS=[
  {id:'fun',nome:'Fundação',cor:'#3ddc97',rgb:[61,220,151]}
 ];
 var ENERGIA=[{id:'hp',nome:'Vitalidade',cor:'#4ad4ff'},{id:'humor',nome:'Humor',cor:'#c58bff'},{id:'foco',nome:'Foco',cor:'#4a9dff'},{id:'mot',nome:'Motivação',cor:'#ffb938'}];
+/* Progressão: {10:60} = número que cresce (10 no começo, no máximo 60). "a|b|c" = um nível de texto por fase. */
 var POOL0={
- fis:['20 flexões','30 agachamentos','Prancha por 1 minuto','Caminhada de 20 minutos','Alongamento de 10 minutos','15 burpees','Corda por 5 minutos','Ioga por 15 minutos'],
- men:['Ler 10 páginas','Estudar 25 min sem distração','Resolver um problema de lógica','Aprender 5 palavras novas','Resumir por escrito o que aprendi'],
- von:['Banho gelado de 30 segundos','Levantar sem soneca','Fazer a tarefa que estou adiando','1 hora sem celular','Recusar um impulso do dia'],
- esp:['Meditar 10 minutos','Diário de gratidão com 3 itens','Respiração 4-7-8 por 5 ciclos','Caminhar em silêncio por 10 minutos','Escrever uma reflexão curta'],
- fun:['Dormir de 7 a 8 horas','Preparar uma refeição saudável','Arrumar o quarto','Beber 2 litros de água','Planejar o dia de amanhã']
+ fis:['{10:100} polichinelos','{20:100} flexões','{30:150} agachamentos','Prancha por {30:180} segundos','Caminhada de {20:90} minutos','Alongamento de {10:45} minutos','{10:60} burpees','Corda por {5:30} minutos','Ioga por {15:60} minutos'],
+ men:['Ler {10:60} páginas','Estudar {25:90} min sem distração','Resolver um problema de lógica fácil|Resolver um puzzle de lógica mediano|Resolver um puzzle de lógica difícil|Resolver um puzzle de lógica muito difícil','Aprender {5:30} palavras novas','Resumir em 3 linhas o que aprendi|Resumir em 1 parágrafo o que aprendi|Resumir em 1 página o que aprendi|Escrever um ensaio curto sobre o que aprendi'],
+ von:['Banho gelado de {30:180} segundos','Levantar sem soneca|Levantar sem soneca e arrumar a cama|Levantar sem soneca e treinar em até 10 minutos','Dedicar {10:90} minutos à tarefa que estou adiando','Ficar {30:240} minutos sem celular','Recusar um impulso do dia|Recusar dois impulsos do dia|Recusar três impulsos do dia|Recusar quatro impulsos do dia'],
+ esp:['Meditar {10:60} minutos','Diário de gratidão com {3:10} itens','Respiração 4-7-8 por {5:30} ciclos','Caminhar em silêncio por {10:60} minutos','Escrever uma reflexão de 3 linhas|Escrever uma reflexão de 1 parágrafo|Escrever uma reflexão de 1 página'],
+ fun:['Dormir de 7 a 8 horas','Preparar uma refeição saudável|Preparar uma refeição saudável sem ultraprocessados|Preparar as refeições saudáveis do dia inteiro','Arrumar a cama e a mesa|Arrumar o quarto|Arrumar o quarto e organizar um armário|Fazer uma faxina completa no quarto','Beber {2:4} litros de água','Planejar o dia de amanhã|Planejar o dia de amanhã em blocos de horário|Planejar a semana']
 };
+/* textos da versão anterior, para converter o que já está salvo */
+var OLDMAP={
+ '20 flexões':POOL0.fis[1],'30 agachamentos':POOL0.fis[2],'Prancha por 1 minuto':POOL0.fis[3],'Caminhada de 20 minutos':POOL0.fis[4],'Alongamento de 10 minutos':POOL0.fis[5],'15 burpees':POOL0.fis[6],'Corda por 5 minutos':POOL0.fis[7],'Ioga por 15 minutos':POOL0.fis[8],
+ 'Ler 10 páginas':POOL0.men[0],'Estudar 25 min sem distração':POOL0.men[1],'Resolver um problema de lógica':POOL0.men[2],'Aprender 5 palavras novas':POOL0.men[3],'Resumir por escrito o que aprendi':POOL0.men[4],
+ 'Banho gelado de 30 segundos':POOL0.von[0],'Levantar sem soneca':POOL0.von[1],'Fazer a tarefa que estou adiando':POOL0.von[2],'1 hora sem celular':POOL0.von[3],'Recusar um impulso do dia':POOL0.von[4],
+ 'Meditar 10 minutos':POOL0.esp[0],'Diário de gratidão com 3 itens':POOL0.esp[1],'Respiração 4-7-8 por 5 ciclos':POOL0.esp[2],'Caminhar em silêncio por 10 minutos':POOL0.esp[3],'Escrever uma reflexão curta':POOL0.esp[4],
+ 'Preparar uma refeição saudável':POOL0.fun[1],'Arrumar o quarto':POOL0.fun[2],'Beber 2 litros de água':POOL0.fun[3],'Planejar o dia de amanhã':POOL0.fun[4]
+};
+function migraPool(o){
+  for(var a in o.pool){o.pool[a]=o.pool[a].map(function(x){return OLDMAP[x]||x;});}
+  if(o.pool.fis&&o.pool.fis.indexOf(POOL0.fis[0])<0)o.pool.fis.unshift(POOL0.fis[0]);
+  (o.tasks||[]).forEach(function(t){
+    if(!t.tpl&&OLDMAP[t.txt]&&(t.sort||o.seed)){t.tpl=OLDMAP[t.txt];t.bxp=t.xp;if(t.done){t.txtFix=t.txt;t.xpFix=t.xp;}}
+  });
+}
 var KEY='painel-dantian-v1';
 function hoje(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 function clone(o){return JSON.parse(JSON.stringify(o));}
 function padrao(){
   return {xp:0,dia:hoje(),xpHoje:0,alvo:10,seed:true,
-    ver:2,attrs:{fis:10,men:10,von:10,esp:10,fun:10},
+    ver:2,pv:3,attrs:{fis:10,men:10,von:10,esp:10,fun:10},
     energia:{hp:7,humor:7,foco:6,mot:6},
     tasks:[
-      {id:uid(),txt:'Ioga por 15 minutos',attr:'fis',xp:10,done:false,rec:true,pend:false},
-      {id:uid(),txt:'Meditar 10 minutos',attr:'esp',xp:10,done:false,rec:true,pend:false},
-      {id:uid(),txt:'Ler 10 páginas',attr:'men',xp:10,done:false,rec:true,pend:false}
+      {id:uid(),txt:'Ioga por 15 minutos',tpl:POOL0.fis[8],bxp:10,attr:'fis',xp:10,done:false,rec:true,pend:false},
+      {id:uid(),txt:'Meditar 10 minutos',tpl:POOL0.esp[0],bxp:10,attr:'esp',xp:10,done:false,rec:true,pend:false},
+      {id:uid(),txt:'Ler 10 páginas',tpl:POOL0.men[0],bxp:10,attr:'men',xp:10,done:false,rec:true,pend:false}
     ],
     pool:clone(POOL0),arquivo:[],avatar:null,main:'',side:''};
 }
 var S;
 function carregar(){
-  try{var raw=localStorage.getItem(KEY);if(raw){var o=JSON.parse(raw);if(!o.ver&&o.attrs){for(var q in o.attrs)o.attrs[q]=Math.min(1000,o.attrs[q]*40/7);o.ver=2;}var d=padrao();for(var k in d){if(o[k]===undefined)o[k]=d[k];}return o;}}catch(e){}
+  try{var raw=localStorage.getItem(KEY);if(raw){var o=JSON.parse(raw);var antigoPv=o.pv!==3;if(!o.ver&&o.attrs){for(var q in o.attrs)o.attrs[q]=Math.min(1000,o.attrs[q]*40/7);o.ver=2;}var d=padrao();for(var k in d){if(o[k]===undefined)o[k]=d[k];}if(antigoPv){migraPool(o);o.pv=3;}return o;}}catch(e){}
   return padrao();
 }
 function salvar(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
@@ -321,18 +338,38 @@ function mudaXp(delta,attr){
   S.xpHoje=Math.max(0,S.xpHoje+delta);
   S.attrs[attr]=clamp(S.attrs[attr]+delta*GANHO,0,MAXA);
   var depois=estagio(S.xp);
-  if(depois>antes)toast('Novo estágio: '+rotulo(depois)+'.');
+  if(depois>antes)toast('Novo estágio: '+rotulo(depois)+'. Os exercícios sorteados ficaram mais difíceis.');
+}
+/* Cada estágio soma PROG (50%) do valor base: 10 -> 15 -> 20... O XP acompanha, então são ~10 tarefas por estágio. */
+var PROG=.5;
+function fator(e){return 1+PROG*e;}
+function numEsc(base,max,e){
+  var v=base*fator(e);if(max&&v>max)v=max;
+  v=v>=20?Math.round(v/5)*5:Math.round(v);
+  return max&&v>max?max:v;
+}
+function escalavel(tpl){return /[{|]/.test(tpl);}
+function render(tpl,e){
+  var p=tpl.split('|'),i=Math.min(p.length-1,Math.floor(e*p.length/(MAXE+1)));
+  return p[i].replace(/\{(\d+)(?::(\d+))?\}/g,function(_,b,m){return numEsc(+b,m?+m:0,e);});
+}
+function mostraTpl(tpl){return tpl.split('|').map(function(x){return x.replace(/\{(\d+)(?::\d+)?\}/g,'$1↑');}).join(' › ');}
+function viva(t){
+  if(!t.tpl)return {txt:t.txt,xp:t.xp};
+  if(t.done&&t.xpFix!=null)return {txt:t.txtFix,xp:t.xpFix};
+  var e=estagio(S.xp);
+  return {txt:render(t.tpl,e),xp:escalavel(t.tpl)?Math.round(t.bxp*fator(e)):t.bxp};
 }
 function linhaTarefa(t){
-  var a=attrDe(t.attr);
-  var cb=el('input',{type:'checkbox','aria-label':'Concluir '+t.txt});
+  var a=attrDe(t.attr),v=viva(t);
+  var cb=el('input',{type:'checkbox','aria-label':'Concluir '+v.txt});
   cb.checked=t.done;cb.dataset.id=t.id;cb.dataset.a='toggle';
   var acts=el('div',{class:'acts'});
   if(t.sort){var r=el('button',{class:'ic',type:'button','aria-label':'Sortear outro','title':'Sortear outro',text:'↻'});r.dataset.id=t.id;r.dataset.a='reroll';acts.appendChild(r);}
   var x=el('button',{class:'ic',type:'button','aria-label':'Apagar','title':'Apagar',text:'×'});x.dataset.id=t.id;x.dataset.a='del';acts.appendChild(x);
   var texto=el('div',{class:'t'});
-  texto.appendChild(document.createTextNode(t.txt+' '));
-  var tag=el('span',{class:'tag',text:'+ '+a.nome+' · '+t.xp+' XP'+(t.rec?' · diária':'')});
+  texto.appendChild(document.createTextNode(v.txt+' '));
+  var tag=el('span',{class:'tag',text:'+ '+a.nome+' · '+v.xp+' XP'+(t.rec?' · diária':'')});
   tag.style.setProperty('--c',a.cor);
   texto.appendChild(tag);
   var li=el('li',{class:'task'+(t.done?' done':'')},[cb,texto,acts]);
@@ -349,14 +386,15 @@ function renderTarefas(){
 }
 function addTarefa(o){
   S.seed=false;
-  S.tasks.push({id:uid(),txt:o.txt,attr:o.attr,xp:o.xp,done:false,rec:!!o.rec,pend:false,sort:!!o.sort});
+  var tp=escalavel(o.txt);
+  S.tasks.push({id:uid(),txt:tp?render(o.txt,estagio(S.xp)):o.txt,tpl:tp?o.txt:null,bxp:o.xp,attr:o.attr,xp:o.xp,done:false,rec:!!o.rec,pend:false,sort:!!o.sort});
 }
 function xpForm(){var v=Math.round(+$('#selXp').value);if(!(v>=1))v=10;return Math.min(1000,v);}
 function msgForm(m){$('#formMsg').textContent=m;}
 function sortear(){
   var sel=$('#selAttr').value,a=sel==='any'?rand(ATTRS).id:sel,pool=S.pool[a]||[];
   if(!pool.length){msgForm('O banco de '+attrDe(a).nome+' está vazio. Adicione exercícios abaixo.');return;}
-  var usados={};S.tasks.forEach(function(t){usados[t.txt]=1;});
+  var usados={};S.tasks.forEach(function(t){usados[t.tpl||t.txt]=1;});
   var op=pool.filter(function(x){return !usados[x];});if(!op.length)op=pool;
   addTarefa({txt:rand(op),attr:a,xp:xpForm(),rec:$('#chkRec').checked,sort:true});
   msgForm('Sorteado em '+attrDe(a).nome+'.');
@@ -377,16 +415,17 @@ function aoClicarTarefa(e){
   var t=S.tasks.filter(function(x){return x.id===b.dataset.id;})[0];if(!t)return;
   if(b.dataset.a==='del'){S.tasks=S.tasks.filter(function(x){return x!==t;});S.seed=false;}
   if(b.dataset.a==='reroll'){
-    var pool=(S.pool[t.attr]||[]).filter(function(x){return x!==t.txt;});
-    if(pool.length)t.txt=rand(pool);
+    var pool=(S.pool[t.attr]||[]).filter(function(x){return x!==(t.tpl||t.txt);});
+    if(pool.length){var nv=rand(pool);t.tpl=escalavel(nv)?nv:null;t.txt=escalavel(nv)?render(nv,estagio(S.xp)):nv;}
   }
   tudo();
 }
 function aoMarcar(e){
   var b=e.target;if(b.dataset.a!=='toggle')return;
   var t=S.tasks.filter(function(x){return x.id===b.dataset.id;})[0];if(!t)return;
-  t.done=b.checked;
-  if(t.done){t.pend=false;mudaXp(t.xp,t.attr);}else mudaXp(-t.xp,t.attr);
+  var v=viva(t);
+  if(b.checked){t.done=true;t.pend=false;if(t.tpl){t.txtFix=v.txt;t.xpFix=v.xp;}mudaXp(v.xp,t.attr);}
+  else{mudaXp(-v.xp,t.attr);t.done=false;delete t.txtFix;delete t.xpFix;}
   tudo();
 }
 $('#tasks').addEventListener('click',aoClicarTarefa);$('#pend').addEventListener('click',aoClicarTarefa);
@@ -408,10 +447,10 @@ function renderPool(){
     var chips=el('div',{class:'chips'});
     S.pool[a.id].forEach(function(txt,i){
       var x=el('button',{type:'button','aria-label':'Remover '+txt,text:'×'});x.dataset.a='rm';x.dataset.at=a.id;x.dataset.i=i;
-      chips.appendChild(el('span',{class:'chip'},[el('span',{text:txt}),x]));
+      chips.appendChild(el('span',{class:'chip'},[el('span',{text:mostraTpl(txt)}),x]));
     });
     g.appendChild(chips);
-    var inp=el('input',{type:'text',id:'pi-'+a.id,maxlength:'80',placeholder:'Novo exercício de '+a.nome,'aria-label':'Novo exercício de '+a.nome});
+    var inp=el('input',{type:'text',id:'pi-'+a.id,maxlength:'80',placeholder:'Ex.: {10} polichinelos','aria-label':'Novo exercício de '+a.nome});
     var bt=el('button',{class:'btn',type:'button',text:'Adicionar'});bt.dataset.a='padd';bt.dataset.at=a.id;
     g.appendChild(el('div',{class:'pool-add'},[inp,bt]));
     box.appendChild(g);
